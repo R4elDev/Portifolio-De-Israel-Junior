@@ -1,178 +1,114 @@
- 'use strict';
+'use strict';
 const root=document.documentElement;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const fine=matchMedia('(hover: hover) and (pointer: fine)');
 let calm=reduced.matches;
-try{calm ||= localStorage.getItem('rael-calm')==='true';}catch{}
-const toggle=document.querySelector('#motion-toggle');
-const guide=document.querySelector('#scientist-guide');
-const main=document.querySelector('main');
-const sections=[...document.querySelectorAll('main>section')];
-const speech=guide.querySelector('.traveller-speech');
-const speechText=guide.querySelector('#traveller-comment');
-const portraitHead=document.querySelector('.portrait-head');
-const leftLeg=guide.querySelector('.leg-left');
-const rightLeg=guide.querySelector('.leg-right');
-const bodyPart=guide.querySelector('.body-part');
-let scrollFrame=0,stopFrame=0,lastScroll=scrollY;
-
-function syncMotion(){
-  root.classList.toggle('calm',calm);root.classList.toggle('js-motion',!calm);
-  toggle.setAttribute('aria-pressed',String(calm));
-  toggle.title=calm?'Ativar animações':'Reduzir animações';
-  toggle.querySelector('.motion-label').textContent=calm?'Ativar animações':'Modo tranquilo';
-  if(calm){document.body.classList.remove('slime-on');document.querySelectorAll('.reveal').forEach(el=>el.classList.add('visible'));}
-  updateTraveller();
+let language='pt';
+try{language=localStorage.getItem('rael-language')==='en'?'en':'pt';}catch{}
+const t=text=>language==='en'?(english[text]??text):text;
+const languageButton=document.querySelector('#language-toggle');
+const heroTitle=document.querySelector('h1'),heroTitlePT=heroTitle.innerHTML;
+const copyNodes=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walker.nextNode()){
+  const node=walker.currentNode;
+  if(!node.parentElement.closest('script,style,h1')&&node.textContent.trim())copyNodes.push([node,node.textContent]);
 }
-const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value));
-
-// A single character travels in document space. No fixed overlay, rail or new column.
-// Crossings use existing section padding; the long vertical legs use outer whitespace.
-// Scroll position alone controls both travel and foot pose, so stopping freezes both.
-function updateTraveller(){
-  const heroChapter=document.querySelector('#inicio');
-  guide.hidden=scrollY<heroChapter.offsetTop+heroChapter.offsetHeight-innerHeight*.45;
-  const mobile=innerWidth<=760,w=mobile?27:72,h=mobile?36:96;
-  const pageWidth=main.clientWidth,sectionWidth=Math.min(pageWidth,1440);
-  const outer=(pageWidth-sectionWidth)/2;
-  const left=mobile?0:outer+12,right=mobile?pageWidth-w:pageWidth-outer-w-12;
-  const progress=clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight));
-  const baseY=90+progress*Math.max(0,main.offsetHeight-h-180)+Math.sin(progress*Math.PI*2)*Math.min(innerHeight*.08,65);
-  let index=0;sections.forEach((s,i)=>{if(s.offsetTop<=baseY)index=i;});
-  let x=index%2===0?left:right,y=baseY,commentSection=sections[index],speaking=false;
-  const band=mobile?125:160;
-  for(let i=1;i<sections.length;i++){
-    const boundary=sections[i].offsetTop;
-    if(baseY<boundary-band||baseY>boundary+band)continue;
-    const p=clamp((baseY-(boundary-band))/(band*2));
-    const before=(i-1)%2===0?left:right,after=i%2===0?left:right;
-    const crossY=boundary-h*.7;
-    if(p<.25){x=before;y=(boundary-band)+(crossY-(boundary-band))*(p/.25);}
-    else if(p>.75){x=after;y=crossY+(boundary+band-crossY)*((p-.75)/.25);}
-    else {const t=(p-.25)/.5;x=before+(after-before)*(t*t*(3-2*t));y=crossY;}
-    speaking=p>.3&&p<.7;commentSection=sections[i];break;
-  }
-  guide.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
-  guide.classList.toggle('speaking',speaking&&!calm);
-  speechText.textContent=commentSection.dataset.comment;
-  const bubbleWidth=Math.min(255,mobile?235:255);
-  speech.style.left=`${clamp(x+w/2-bubbleWidth/2,12,pageWidth-bubbleWidth-12)-x}px`;
-  const phase=calm?0:Math.sin(scrollY*.055)*11;
-  leftLeg.style.transform=`rotate(${phase}deg)`;rightLeg.style.transform=`rotate(${-phase}deg)`;
-  bodyPart.style.transform=`translateY(${calm?0:Math.abs(Math.sin(scrollY*.055))*-2}px)`;
-}
-function updatePortrait(){
-  const rect=document.querySelector('#sobre').getBoundingClientRect();
-  const progress=clamp((innerHeight*.8-rect.top)/(innerHeight*.95));
-  const scale=calm?1:1+Math.sin(progress*Math.PI)*(innerWidth<=760?.25:.38);
-  portraitHead.style.transform=`translateX(-50%) scale(${scale.toFixed(4)})`;
-}
-
-// Parallax and narrative state derive directly from native scroll coordinates.
-// No smooth-scroll proxy, inertial chase or autonomous scene animations.
-function updateScrollStory(){
-  const mobile=innerWidth<=760;
-  const atmosphere=document.querySelector('.scroll-atmosphere');
-  const hero=document.querySelector('#inicio'),hr=hero.getBoundingClientRect();
-  const heroProgress=mobile?clamp(-hr.top/Math.max(hr.height,1)):clamp(-hr.top/Math.max(hero.offsetHeight-innerHeight,1));
-  const depth=calm?0:1;
-  atmosphere.querySelector('.atmo-far').style.transform=`translate3d(0,${-scrollY*.022*depth}px,0)`;
-  atmosphere.querySelector('.atmo-mid').style.transform=`translate3d(0,${-scrollY*.065*depth}px,0) rotate(${scrollY*.002*depth}deg)`;
-  atmosphere.querySelector('.atmo-near').style.transform=`translate3d(${-heroProgress*35*depth}px,${-scrollY*.012*depth}px,0)`;
-  const copy=hero.querySelector('.hero-copy'),figure=hero.querySelector('.hero-character'),grid=hero.querySelector('.lab-grid');
-  copy.style.transform=`translate3d(0,${-heroProgress*(mobile?18:90)*depth}px,0)`;
-  copy.style.opacity=String(1-heroProgress*(mobile?.08:.25)*depth);
-  figure.style.transform=`translate3d(${heroProgress*(mobile?12:42)*depth}px,${-heroProgress*(mobile?25:90)*depth}px,0) scale(${1+heroProgress*.2*depth})`;
-  grid.style.transform=`translate3d(0,${heroProgress*95*depth}px,0) scale(${1+heroProgress*.1*depth})`;
-  hero.querySelector('.orbit-one').style.transform=`translate(-50%,-50%) rotate(${heroProgress*65*depth}deg) scale(${1+heroProgress*.22*depth})`;
-  hero.querySelector('.orbit-two').style.transform=`translate(-50%,-50%) rotateX(58deg) rotateZ(${-24-heroProgress*35*depth}deg)`;
-  hero.querySelector('.label-python').style.transform=`translate3d(${-heroProgress*30*depth}px,${heroProgress*35*depth}px,0) rotate(-7deg)`;
-  hero.querySelector('.label-ai').style.transform=`translate3d(${heroProgress*25*depth}px,${-heroProgress*50*depth}px,0) rotate(8deg)`;
-  const heroLines=['Primeiro, entender a pergunta.','Depois, recuperar o contexto certo.','Por fim, construir uma aplicação verificável.'];
-  document.querySelector('#hero-story-line').textContent=heroLines[Math.min(2,Math.floor(heroProgress*3))];
-  const names={inicio:'CONTEXTO',sobre:'CURIOSIDADE',projetos:'APLICAÇÕES',engenharia:'RACIOCÍNIO',jornada:'EVOLUÇÃO',contato:'PRÓXIMO'};
-  let active='inicio';
-  sections.forEach(section=>{
-    const r=section.getBoundingClientRect();
-    if(r.top<innerHeight*.55)active=section.id;
-    const offset=clamp((innerHeight*.5-r.top)/innerHeight,-1.5,1.5)*depth;
-    const backdrop=section.querySelector('.chapter-backdrop');
-    if(backdrop)backdrop.style.transform=`translate3d(${offset*(mobile?8:24)}px,${offset*(mobile?22:65)}px,0)`;
-    const heading=section.querySelector('.section-heading');
-    if(heading)heading.style.transform=`translate3d(0,${-offset*(mobile?8:22)}px,0)`;
-  });
-  atmosphere.querySelector('.ambient-word').textContent=names[active];
-  const aboutRect=document.querySelector('#sobre').getBoundingClientRect();
-  const ap=clamp((innerHeight*.6-aboutRect.top)/Math.max(aboutRect.height,1),0,1)*depth;
-  document.querySelector('.portrait-grid').style.transform=`translate3d(0,${ap*40}px,0)`;
-  document.querySelector('.about-copy').style.transform=`translate3d(0,${-ap*(mobile?10:35)}px,0)`;
-  document.querySelectorAll('.project-card').forEach((card,i)=>{
-    const r=card.getBoundingClientRect();
-    const amount=clamp((innerHeight*.55-r.top)/innerHeight,-.5,1)*depth;
-    card.style.transform=`translate3d(0,${amount*(mobile?12:(i===0?-36:36))}px,0)`;
-    const illustration=card.querySelector('.rag-demo,.hub-demo');
-    illustration.style.transform=`translate3d(0,${-amount*(mobile?8:20)}px,0)`;
-  });
-  const steps=[...document.querySelectorAll('.story-step')];
-  const trigger=mobile?innerHeight*.75:innerHeight*.5;
-  let current=0,best=Infinity;
-  steps.forEach((step,i)=>{
-    const r=step.getBoundingClientRect();
-    const heading=step.querySelector('h3').getBoundingClientRect();
-    const paragraph=step.querySelector('p:last-child').getBoundingClientRect();
-    const center=mobile?(heading.top+paragraph.bottom)*.5:r.top+r.height*.5;
-    const distance=Math.abs(center-trigger);
-    if(distance<best){best=distance;current=i;}
-    const opacity=calm?1:clamp(1-distance/innerHeight,.35,1);
-    step.style.opacity=String(opacity);
-  });
-  const phases=[
-    ['Recuperar contexto','RAG','Recuperar informações relevantes antes de gerar uma resposta.'],
-    ['Controlar o raciocínio','LANGGRAPH','Representar estado, decisões e ferramentas em um fluxo explícito.'],
-    ['Verificar a qualidade','AVALIAÇÃO','Definir critérios e observar quando a base não sustenta uma resposta.'],
-    ['Entender a execução','TRACES','Investigar o caminho percorrido, chamadas, falhas e consumo de recursos.']
-  ];
-  const phase=phases[current];
-  document.querySelector('#concept-phase-name').textContent=phase[0];document.querySelector('#concept-phase-tag').textContent=phase[1];document.querySelector('#concept-description').textContent=phase[2];
-  steps.forEach((step,i)=>step.classList.toggle('is-current',i===current));
-  document.querySelectorAll('[data-concept]').forEach(node=>node.classList.toggle('focused',Number(node.dataset.concept)===current));
-  const story=document.querySelector('.engineering-story'),sr=story.getBoundingClientRect();
-  const sp=clamp((innerHeight*.35-sr.top)/Math.max(story.offsetHeight-innerHeight*.4,1));
-  document.querySelector('.concept-progress i').style.transform=`scaleX(${calm?1:Math.max(.03,sp)})`;
-  document.querySelector('.signal-path').style.strokeDashoffset=String(-sp*1100*depth);
-  document.querySelectorAll('.timeline article').forEach((article,i)=>{
-    const r=article.getBoundingClientRect();const p=clamp((innerHeight*.65-r.top)/innerHeight,-.4,.6)*depth;
-    article.style.transform=`translate3d(0,${-p*(mobile?12:25)*(i+1)}px,0)`;
-  });
-  const cr=document.querySelector('#contato').getBoundingClientRect();
-  const cp=clamp((innerHeight-cr.top)/innerHeight)*depth;
-  document.querySelector('.contact-decoration').style.transform=`translate3d(0,${-cp*40}px,0)`;
-}
-function scrollUpdate(){
-  scrollFrame=0;const moved=scrollY!==lastScroll;
-  updateTraveller();updatePortrait();updateScrollStory();guide.classList.toggle('walking',moved&&!calm);
-  lastScroll=scrollY;
-  cancelAnimationFrame(stopFrame);
-  stopFrame=requestAnimationFrame(()=>{if(scrollY===lastScroll)guide.classList.remove('walking');});
-  const probe=scrollY+innerHeight*.4;
-  let active='inicio';document.querySelectorAll('main>section').forEach(s=>{if(s.offsetTop<=probe)active=s.id;});
-  document.querySelectorAll('.header nav a').forEach(a=>a.classList.toggle('nav-active',a.hash==='#'+active));
-}
-function requestScrollUpdate(){if(!scrollFrame)scrollFrame=requestAnimationFrame(scrollUpdate);}
-window.addEventListener('scroll',requestScrollUpdate,{passive:true});
-window.addEventListener('resize',requestScrollUpdate);
-window.addEventListener('load',requestScrollUpdate);
-document.fonts.ready.then(requestScrollUpdate);
-syncMotion();
-toggle.addEventListener('click',()=>{calm=!calm;try{localStorage.setItem('rael-calm',String(calm));}catch{}syncMotion();updatePortrait();updateScrollStory();});
-reduced.addEventListener('change',e=>{calm=e.matches;syncMotion();updatePortrait();updateScrollStory();});
-document.querySelector('#guide-character').addEventListener('click',()=>{
-  guide.classList.toggle('speaking');
+const copyAttributes=[];
+document.querySelectorAll('[aria-label],[aria-roledescription],[alt],[title]').forEach(el=>{
+  ['aria-label','aria-roledescription','alt','title'].forEach(attr=>{if(el.hasAttribute(attr))copyAttributes.push([el,attr,el.getAttribute(attr)]);});
 });
-const revealObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
-  if(entry.isIntersecting){entry.target.classList.add('visible');revealObserver.unobserve(entry.target);}
-}),{threshold:.08});
-document.querySelectorAll('.reveal').forEach(el=>revealObserver.observe(el));
+function applyLanguage(){
+  root.lang=language==='en'?'en':'pt-BR';
+  copyNodes.forEach(([node,original])=>{if(node.isConnected)node.textContent=original.replace(original.trim(),t(original.trim()));});
+  copyAttributes.forEach(([el,attr,original])=>el.setAttribute(attr,t(original)));
+  heroTitle.innerHTML=language==='en'?'AI<br/>Engineering<span class="violet">,</span><br/><span class="red italic">in practice.</span>':heroTitlePT;
+  document.title=t('Israel Junior | Engenharia de IA');
+  document.querySelector('meta[name="description"]').content=language==='en'?'Israel Junior: AI Engineering, Python, RAG, LangChain and agents. Explore my projects, background and development approach.':'Israel Junior: foco em Engenharia de IA, Python, RAG, LangChain e agentes. Conheça meus projetos, minha trajetória e minha abordagem de desenvolvimento.';
+  languageButton.textContent=language==='en'?'PT':'EN';
+  const label=language==='en'?'Switch to Portuguese':'Mudar para inglês';
+  languageButton.setAttribute('aria-label',label);languageButton.title=label;
+  updateConcept();resetDemo();
+  if(projectDialog.open&&openProject)renderProject(openProject);
+}
+languageButton.addEventListener('click',()=>{
+  language=language==='en'?'pt':'en';
+  try{localStorage.setItem('rael-language',language);}catch{}
+  applyLanguage();
+  document.querySelector('#language-status').textContent=language==='en'?'Website language changed to English.':'Idioma do site alterado para português.';
+});
+function syncMotion(){root.classList.toggle('calm',calm);if(calm)document.body.classList.remove('slime-on');}
+syncMotion();reduced.addEventListener('change',e=>{calm=e.matches;syncMotion();});
+const navObserver=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{if(entry.isIntersecting)document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('nav-active',a.hash==='#'+entry.target.id));});
+},{rootMargin:'-15% 0px -60% 0px'});
+document.querySelectorAll('main>section').forEach(el=>navObserver.observe(el));
+
+// Native horizontal scrolling, with optional mouse dragging and keyboard controls.
+const carousel=document.querySelector('#engineering-carousel');
+const cards=[...carousel.querySelectorAll('[data-card]')];
+const previous=document.querySelector('#carousel-prev'),next=document.querySelector('#carousel-next');
+let activeCard=0,carouselFrame=0,drag=null;
+const phases=[
+  ['Recuperar contexto','RAG','Recuperar informações relevantes antes de gerar uma resposta.'],
+  ['Controlar o raciocínio','LANGGRAPH','Representar estado, decisões e ferramentas em um fluxo explícito.'],
+  ['Verificar a qualidade','AVALIAÇÃO','Definir critérios e observar quando a base não sustenta uma resposta.'],
+  ['Entender a execução','TRACES','Investigar o caminho percorrido, chamadas, falhas e consumo de recursos.']
+];
+function updateConcept(){
+  const phase=phases[activeCard];
+  document.querySelector('#concept-phase-name').textContent=t(phase[0]);
+  document.querySelector('#concept-phase-tag').textContent=t(phase[1]);
+  document.querySelector('#concept-description').textContent=t(phase[2]);
+  cards.forEach((card,i)=>card.classList.toggle('is-current',i===activeCard));
+  document.querySelectorAll('[data-concept]').forEach(node=>node.classList.toggle('focused',Number(node.dataset.concept)===activeCard));
+  document.querySelector('.concept-progress i').style.transform=`scaleX(${(activeCard+1)/4})`;
+  document.querySelector('#carousel-position').textContent=`${activeCard+1} / 4`;
+  previous.disabled=activeCard===0;next.disabled=activeCard===3;
+}
+function readCarousel(){
+  carouselFrame=0;
+  const left=carousel.getBoundingClientRect().left;
+  let best=Infinity;
+  cards.forEach((card,i)=>{const distance=Math.abs(card.getBoundingClientRect().left-left);if(distance<best){activeCard=i;best=distance;}});
+  updateConcept();
+}
+function goCard(index,keyboard=false){
+  const target=Math.max(0,Math.min(3,index));
+  const left=cards[target].getBoundingClientRect().left-carousel.getBoundingClientRect().left+carousel.scrollLeft-2;
+  carousel.scrollTo({left,behavior:keyboard||calm?'instant':'smooth'});
+}
+carousel.addEventListener('scroll',()=>{if(!carouselFrame)carouselFrame=requestAnimationFrame(readCarousel);},{passive:true});
+previous.addEventListener('click',()=>goCard(activeCard-1));next.addEventListener('click',()=>goCard(activeCard+1));
+carousel.addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();goCard(e.key==='Home'?0:e.key==='End'?3:activeCard+(e.key==='ArrowRight'?1:-1),true);
+});
+cards.forEach((card,i)=>{
+  card.addEventListener('click',()=>{if(!drag?.moved)goCard(i);});
+  card.addEventListener('focus',()=>goCard(i,true));
+});
+carousel.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0)return;
+  drag={id:e.pointerId,x:e.clientX,left:carousel.scrollLeft,moved:false};
+});
+carousel.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const delta=e.clientX-drag.x;
+  if(Math.abs(delta)>5&&!drag.moved){drag.moved=true;carousel.setPointerCapture(e.pointerId);carousel.classList.add('dragging');}
+  if(drag.moved){e.preventDefault();carousel.scrollLeft=drag.left-delta;}
+});
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  const moved=drag.moved;
+  if(carousel.hasPointerCapture(e.pointerId))carousel.releasePointerCapture(e.pointerId);
+  carousel.classList.remove('dragging');
+  if(moved){readCarousel();goCard(activeCard);}
+  // Keep the moved flag through the synthetic click, then release it.
+  setTimeout(()=>{drag=null;},0);
+}
+carousel.addEventListener('pointerup',endDrag);carousel.addEventListener('pointercancel',endDrag);
+window.addEventListener('resize',()=>goCard(activeCard,true));
 
 // Purple slime pointer, only on devices with a fine pointer.
 const slime=document.querySelector('.slime-main');
@@ -216,47 +152,70 @@ function traceStep(name,text,start){
 }
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,calm?0:ms));
 run.addEventListener('click',async()=>{
-  run.disabled=true;question.disabled=true;runId++;
+  run.disabled=true;question.disabled=true;languageButton.disabled=true;runId++;
   const supported=question.value==='supported',start=performance.now();
   trace.replaceChildren();source.hidden=true;result.classList.remove('no-context');
-  answer.textContent='Acompanhando o fluxo da pergunta.';
-  document.querySelector('#rag-result-label').textContent='EXECUTANDO';
-  evaluation.textContent=`Execução local ${String(runId).padStart(2,'0')}.`;
+  answer.textContent=t('Acompanhando o fluxo da pergunta.');
+  document.querySelector('#rag-result-label').textContent=t('EXECUTANDO');
+  evaluation.textContent=`${t('Execução local')} ${String(runId).padStart(2,'0')}.`;
   document.querySelectorAll('[data-node]').forEach(n=>n.classList.remove('active','done'));
-  traceStep('retrieve','retrieve_context: buscando na base demonstrativa',start);
+  traceStep('retrieve',t('retrieve_context: buscando na base demonstrativa'),start);
   await pause(350);
-  traceStep('validate',supported?'check_context: descrição do projeto encontrada':'check_context: nenhuma informação sobre SLA',start);
+  traceStep('validate',supported?t('check_context: descrição do projeto encontrada'):t('check_context: nenhuma informação sobre SLA'),start);
   await pause(350);
-  traceStep('answer',supported?'answer_with_source: responder com referência':'no_context: reconhecer informação ausente',start);
+  traceStep('answer',supported?t('answer_with_source: responder com referência'):t('no_context: reconhecer informação ausente'),start);
   await pause(250);
-  answer.textContent=supported?'O Capivarinha utiliza Python, Flask, LangChain, ChromaDB e Gemini. A recuperação de trechos de PDFs fornece contexto para as respostas.':'Não há informação suficiente na base para afirmar um SLA de produção do Capivarinha.';
-  source.textContent=supported?'Referência: descrição e código público do Capivarinha.':'Nenhuma referência encontrada para esta pergunta.';
+  answer.textContent=supported?t('O Capivarinha utiliza Python, Flask, LangChain, ChromaDB e Gemini. A recuperação de trechos de PDFs fornece contexto para as respostas.'):t('Não há informação suficiente na base para afirmar um SLA de produção do Capivarinha.');
+  source.textContent=supported?t('Referência: descrição e código público do Capivarinha.'):t('Nenhuma referência encontrada para esta pergunta.');
   source.hidden=false;result.classList.toggle('no-context',!supported);
-  document.querySelector('#rag-result-label').textContent=supported?'RESPOSTA COM CONTEXTO':'LIMITE RECONHECIDO';
-  evaluation.textContent=supported?'Verificação: resposta apoiada na base demonstrativa.':'Verificação: não atribuir ao projeto um compromisso não documentado.';
+  document.querySelector('#rag-result-label').textContent=supported?t('RESPOSTA COM CONTEXTO'):t('LIMITE RECONHECIDO');
+  evaluation.textContent=supported?t('Verificação: resposta apoiada na base demonstrativa.'):t('Verificação: não atribuir ao projeto um compromisso não documentado.');
   document.querySelectorAll('[data-node]').forEach(n=>{if(n.classList.contains('active'))n.classList.replace('active','done');});
-  run.disabled=false;question.disabled=false;run.firstChild.textContent='Executar novamente ';
-  requestScrollUpdate();
+  run.disabled=false;question.disabled=false;languageButton.disabled=false;run.firstChild.textContent=t('Executar novamente')+' ';
+
 });
 
 const projects={
   capivarinha:{type:'INTELIGÊNCIA ARTIFICIAL · PROJETO PESSOAL',name:'Capivarinha',intro:'Um assistente de perguntas e respostas que utiliza documentos PDF como contexto para um modelo de linguagem.',points:['A base reúne roteiros de viagem em São Paulo.','Os PDFs são carregados e divididos em chunks.','Embeddings e ChromaDB permitem recuperar trechos relevantes.','O Gemini recebe esse contexto para formular a resposta.','A aplicação web utiliza Flask.'],tags:['Python','Flask','LangChain','ChromaDB','Gemini'],links:[['Ver repositório','https://github.com/R4elDev/RAGPDF']]},
   infohub:{type:'DESENVOLVIMENTO WEB + IA · TCC EM EQUIPE',name:'InfoHub',intro:'Plataforma de descoberta de promoções desenvolvida como trabalho de conclusão de curso em equipe no SENAI Jandira.',points:['O projeto conecta interface web, API e banco de dados.','A proposta é ajudar usuários a descobrir produtos e estabelecimentos com recursos de IA.','O front-end utiliza React e TypeScript.','O back-end utiliza Node.js, Express, Prisma e MySQL.','Os repositórios permitem explorar a estrutura e a documentação do projeto.'],tags:['React','TypeScript','Node.js','Express','Prisma','MySQL'],links:[['Ver interface web','https://github.com/R4elDev/FRONT-INFOHUB'],['Ver API e documentação','https://github.com/R4elDev/INFOHUB---BACKEND']]}
 };
-const dialog=document.querySelector('#project-dialog');let dialogTrigger;
-document.querySelectorAll('[data-project]').forEach(button=>button.addEventListener('click',()=>{
-  const p=projects[button.dataset.project];dialogTrigger=button;
-  document.querySelector('#dialog-type').textContent=p.type;
-  document.querySelector('#dialog-title').textContent=p.name;
-  document.querySelector('#dialog-intro').textContent=p.intro;
-  document.querySelector('#dialog-points').replaceChildren(...p.points.map(text=>{const li=document.createElement('li');li.textContent=text;return li;}));
-  document.querySelector('#dialog-tags').replaceChildren(...p.tags.map(text=>{const span=document.createElement('span');span.textContent=text;return span;}));
-  document.querySelector('#dialog-links').replaceChildren(...p.links.map(([text,url])=>{const a=document.createElement('a');a.textContent=text;a.href=url;a.target='_blank';a.rel='noreferrer';return a;}));
-  dialog.setAttribute('aria-labelledby','dialog-title');dialog.showModal();document.body.style.overflow='hidden';
-  document.body.classList.remove('slime-on');pointerInside=false;
-}));
-document.querySelector('.dialog-close').addEventListener('click',()=>dialog.close());
-dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
-dialog.addEventListener('close',()=>{document.body.style.overflow='';dialogTrigger?.focus();});
 
-requestScrollUpdate();
+const projectDialog=document.querySelector('#project-dialog');
+projectDialog.setAttribute('aria-labelledby','dialog-title');
+let openProject=null,dialogTrigger=null;
+function renderProject(key){
+  const p=projects[key];
+  document.querySelector('#dialog-type').textContent=t(p.type);
+  document.querySelector('#dialog-title').textContent=p.name;
+  document.querySelector('#dialog-intro').textContent=t(p.intro);
+  document.querySelector('#dialog-points').replaceChildren(...p.points.map(text=>{const li=document.createElement('li');li.textContent=t(text);return li;}));
+  document.querySelector('#dialog-tags').replaceChildren(...p.tags.map(text=>{const span=document.createElement('span');span.textContent=text;return span;}));
+  document.querySelector('#dialog-links').replaceChildren(...p.links.map(([text,url])=>{const a=document.createElement('a');a.textContent=t(text);a.href=url;a.target='_blank';a.rel='noreferrer';return a;}));
+}
+document.querySelectorAll('[data-project]').forEach(button=>button.addEventListener('click',()=>{
+  openProject=button.dataset.project;dialogTrigger=button;renderProject(openProject);projectDialog.showModal();lockDialog();
+}));
+document.querySelector('.dialog-close').addEventListener('click',()=>projectDialog.close());
+const resumeDialog=document.querySelector('#resume-dialog');
+let resumeTrigger=null;
+document.querySelectorAll('#resume-open,.resume-shortcut').forEach(button=>button.addEventListener('click',()=>{
+  resumeTrigger=button;resumeDialog.showModal();lockDialog();
+}));
+document.querySelector('.resume-close').addEventListener('click',()=>resumeDialog.close());
+function lockDialog(){document.body.style.overflow='hidden';document.body.classList.remove('slime-on');pointerInside=false;}
+[projectDialog,resumeDialog].forEach(dialog=>{
+  dialog.addEventListener('click',e=>{if(e.target!==dialog)return;const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();});
+  dialog.addEventListener('close',()=>{document.body.style.overflow='';(dialog===resumeDialog?resumeTrigger:dialogTrigger)?.focus();});
+});
+function resetDemo(){
+  trace.replaceChildren();
+  const li=document.createElement('li'),mark=document.createElement('span'),text=document.createElement('span'),time=document.createElement('small');
+  mark.className='trace-mark';mark.textContent='·';text.textContent=t('Pronto para receber uma pergunta.');time.textContent=t('aguardando');li.append(mark,text,time);trace.append(li);
+  answer.textContent=t('Escolha uma pergunta e execute o fluxo para acompanhar cada etapa.');
+  source.hidden=true;result.classList.remove('no-context');
+  document.querySelector('#rag-result-label').textContent=t('RESPOSTA');
+  evaluation.textContent=t('Verificação: aguardando execução.');
+  run.firstChild.textContent=t('Executar fluxo')+' ';
+  document.querySelectorAll('[data-node]').forEach(n=>n.classList.remove('active','done'));
+}
+applyLanguage();

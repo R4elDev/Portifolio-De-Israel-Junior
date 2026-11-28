@@ -8,11 +8,14 @@ Meu portfólio pessoal reúne projetos, trajetória e o caminho que estou constr
 
 ## Experiência visual
 
-* Parallax e scrollytelling com movimento ligado à rolagem.
-* Personagem em pixel art que percorre a página e comenta cada seção.
-* Cursor de slime roxo e zoom do retrato na apresentação pessoal.
-* Diagrama interativo sobre contexto, agentes, avaliação e observabilidade.
-* Layout responsivo e modo tranquilo, respeitando a preferência por menos animações.
+* Composição estática, sem parallax ou cenas presas à rolagem.
+* Personagem em pixel art e cursor de slime roxo.
+* Site completo em português e inglês, com preferência de idioma salva no navegador.
+* Inglês avançado em destaque na apresentação pessoal.
+* Diagrama sobre contexto, agentes, avaliação e observabilidade, controlado pelo carrossel abaixo dele.
+* Carrossel com arraste por mouse, gesto de toque, botões e navegação por teclado.
+* Visualização das duas páginas do currículo no site e download do PDF original em português.
+* Layout responsivo, respeitando a preferência do sistema por menos animações.
 
 ## Projetos em destaque
 
@@ -29,7 +32,8 @@ HTML, CSS e JavaScript nativo. Sem dependências de instalação e sem etapa de 
 index.html        Conteúdo e estrutura
 style.css         Identidade visual e layout responsivo
 app.js            Rolagem, personagem e interações
-assets/           Personagem e favicon
+translations.js   Tradução completa da interface para inglês
+assets/           Personagem, favicon, currículo e prévias das páginas
 docs/images/      Captura de apresentação
 ```
 
